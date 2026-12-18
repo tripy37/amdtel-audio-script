@@ -1,0 +1,12 @@
+@import "open-props/style";
+@import "open-props/normalize";
+
+:root {
+  /* Customize Open Props tokens here if needed */
+}
+
+body {
+  margin: 0;
+  background: var(--surface-1);
+  color: var(--text-1);
+}
