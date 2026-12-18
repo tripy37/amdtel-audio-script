@@ -79,7 +79,6 @@ export class LineRecorder extends LitElement {
 
   #stream = null;
   #recorder = null;
-  #chunks = [];
   #audioContext = null;
   #frameId = 0;
   #timerId = 0;
@@ -122,12 +121,13 @@ export class LineRecorder extends LitElement {
     // The take belongs to the line that was active when recording started.
     this.#lineId = this.lineId;
     const mimeType = MIME_CANDIDATES.find((type) => MediaRecorder.isTypeSupported(type));
-    this.#recorder = new MediaRecorder(this.#stream, mimeType ? { mimeType } : undefined);
-    this.#chunks = [];
-    this.#recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) this.#chunks.push(event.data);
+    const chunks = [];
+    const recorder = new MediaRecorder(this.#stream, mimeType ? { mimeType } : undefined);
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
     };
-    this.#recorder.onstop = () => this.#saveTake();
+    recorder.onstop = () => this.#saveTake(recorder, chunks);
+    this.#recorder = recorder;
 
     this.#startMeter(this.#stream);
     this.#startedAt = performance.now();
@@ -140,14 +140,15 @@ export class LineRecorder extends LitElement {
 
   stop() {
     if (this.#recorder?.state === 'recording') {
+      this.#recorder.requestData();
       this.#recorder.stop();
     }
     this.isRecording = false;
     clearInterval(this.#timerId);
   }
 
-  async #saveTake() {
-    const blob = new Blob(this.#chunks, { type: this.#recorder.mimeType });
+  async #saveTake(recorder, chunks) {
+    const blob = new Blob(chunks, { type: recorder.mimeType });
     const durationMs = Math.round(performance.now() - this.#startedAt);
     this.#teardown();
 
@@ -176,7 +177,6 @@ export class LineRecorder extends LitElement {
     this.#stream = null;
     this.#recorder = null;
     this.#audioContext = null;
-    this.#chunks = [];
     this.level = 0;
     this.elapsedMs = 0;
   }
