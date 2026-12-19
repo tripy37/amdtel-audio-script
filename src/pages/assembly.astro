@@ -1,0 +1,35 @@
+---
+import '../styles/global.css';
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Director Assembly</title>
+  </head>
+  <body>
+    <header>
+      <a href="/">Back to script</a>
+      <h1>Director assembly</h1>
+      <p id="status" role="alert"></p>
+    </header>
+    <director-assembly></director-assembly>
+    <script>
+      import '../components/director-assembly.js';
+      import { loadFirstScript } from '../lib/load-script.js';
+
+      const assembly = document.querySelector('director-assembly');
+      const status = document.querySelector('#status');
+
+      loadFirstScript()
+        .then((script) => {
+          assembly.lines = script.getAllLines();
+          assembly.filePrefix = script.title.replace(/[^\w-]+/g, '-').toLowerCase() || 'script';
+        })
+        .catch((err) => {
+          status.textContent = `Could not load script: ${err.message}`;
+        });
+    </script>
+  </body>
+</html>
