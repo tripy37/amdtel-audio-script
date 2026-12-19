@@ -15,6 +15,8 @@ export class AudioScriptApp extends LitElement {
     characters: { state: true },
     characterFilter: { state: true },
     takesVersion: { state: true },
+    currentActIndex: { state: true },
+    currentSceneIndex: { state: true },
   };
 
   static styles = css`
@@ -59,11 +61,26 @@ export class AudioScriptApp extends LitElement {
       color: var(--text-2);
     }
 
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--size-3);
+      margin-block-end: var(--size-3);
+    }
+
     .filter {
       display: inline-flex;
       align-items: center;
       gap: var(--size-2);
-      margin-block-end: var(--size-3);
+    }
+
+    select {
+      font: inherit;
+      padding: var(--size-1) var(--size-2);
+      color: var(--text-1);
+      background: var(--surface-2);
+      border: 1px solid var(--surface-3);
+      border-radius: var(--radius-2);
     }
   `;
 
@@ -78,6 +95,8 @@ export class AudioScriptApp extends LitElement {
     this.characters = [];
     this.characterFilter = '';
     this.takesVersion = 0;
+    this.currentActIndex = 0;
+    this.currentSceneIndex = 0;
   }
 
   firstUpdated() {
@@ -90,7 +109,10 @@ export class AudioScriptApp extends LitElement {
       this.script = script;
       this.lines = script.getAllLines();
       this.characters = [...new Set(this.lines.filter((line) => line.type === 'speech').flatMap((line) => line.speakers))].sort();
-      this.currentLineId = this.lines[0]?.id ?? null;
+      const first = this.lines[0];
+      this.currentActIndex = first?.actIndex ?? 0;
+      this.currentSceneIndex = first?.sceneIndex ?? 0;
+      this.currentLineId = first?.id ?? null;
       this.status = 'ready';
     } catch (err) {
       this.error = err.message;
@@ -98,19 +120,41 @@ export class AudioScriptApp extends LitElement {
     }
   }
 
-  #onLineChange(lineId) {
-    this.currentLineId = lineId;
+  #onLineChange(line) {
+    this.currentLineId = line.id;
+    this.currentActIndex = line.actIndex;
+    this.currentSceneIndex = line.sceneIndex;
     this.notice = '';
   }
 
   #visibleLines() {
-    return this.characterFilter ? this.script.getLinesForCharacter(this.characterFilter) : this.lines;
+    const lines = this.characterFilter
+      ? this.script.getLinesForCharacter(this.characterFilter)
+      : this.script.getAllLines();
+    return lines.filter(
+      (line) => line.actIndex === this.currentActIndex && line.sceneIndex === this.currentSceneIndex,
+    );
+  }
+
+  #jumpToSceneStart() {
+    this.currentLineId = this.#visibleLines()[0]?.id ?? null;
+    this.notice = '';
+  }
+
+  #onActChange(actIndex) {
+    this.currentActIndex = actIndex;
+    this.currentSceneIndex = 0;
+    this.#jumpToSceneStart();
+  }
+
+  #onSceneChange(sceneIndex) {
+    this.currentSceneIndex = sceneIndex;
+    this.#jumpToSceneStart();
   }
 
   #onCharacterChange(name) {
     this.characterFilter = name;
-    this.currentLineId = this.#visibleLines()[0]?.id ?? null;
-    this.notice = '';
+    this.#jumpToSceneStart();
   }
 
   #renderBody(current) {
@@ -122,21 +166,42 @@ export class AudioScriptApp extends LitElement {
     }
 
     const takeLineId = current?.type === 'speech' ? current.id : null;
+    const scenes = this.script.acts[this.currentActIndex]?.scenes ?? [];
     return html`
-      <label class="filter">
-        Character
-        <select @change=${(event) => this.#onCharacterChange(event.target.value)}>
-          <option value="" ?selected=${this.characterFilter === ''}>All</option>
-          ${this.characters.map(
-            (name) => html`<option value=${name} ?selected=${name === this.characterFilter}>${name}</option>`,
-          )}
-        </select>
-      </label>
+      <div class="filters">
+        <label class="filter">
+          Act
+          <select @change=${(event) => this.#onActChange(Number(event.target.value))}>
+            ${this.script.acts.map((act, index) => html`
+              <option value=${index} ?selected=${index === this.currentActIndex}>${act.name}</option>
+            `)}
+          </select>
+        </label>
+        <label class="filter">
+          Scene
+          <select @change=${(event) => this.#onSceneChange(Number(event.target.value))}>
+            ${scenes.map((scene, index) => html`
+              <option value=${index} ?selected=${index === this.currentSceneIndex}>
+                ${scene.name || scene.title || `Scene ${index + 1}`}
+              </option>
+            `)}
+          </select>
+        </label>
+        <label class="filter">
+          Character
+          <select @change=${(event) => this.#onCharacterChange(event.target.value)}>
+            <option value="" ?selected=${this.characterFilter === ''}>All</option>
+            ${this.characters.map(
+              (name) => html`<option value=${name} ?selected=${name === this.characterFilter}>${name}</option>`,
+            )}
+          </select>
+        </label>
+      </div>
       <div class="layout">
         <script-view
           .lines=${this.#visibleLines()}
           .currentLineId=${this.currentLineId}
-          @line-change=${(event) => this.#onLineChange(event.detail.lineId)}
+          @line-change=${(event) => this.#onLineChange(event.detail.line)}
         ></script-view>
         <aside>
           <line-recorder
