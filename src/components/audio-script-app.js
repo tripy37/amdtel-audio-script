@@ -1,18 +1,24 @@
 import { LitElement, html, css } from 'lit';
-import { loadFirstScript } from '../lib/load-script.js';
+import { listScripts, loadScript } from '../lib/load-script.js';
+import { getSubscriptions, subscribe, unsubscribe } from '../lib/subscriptions.js';
+import { isDirector } from '../lib/session.js';
+import './script-chooser.js';
 import './script-view.js';
 import './line-recorder.js';
 import './take-list.js';
 
 export class AudioScriptApp extends LitElement {
   static properties = {
+    catalog: { attribute: false, state: true },
+    catalogError: { state: true },
+    subscribed: { attribute: false, state: true },
+    activeEntry: { attribute: false, state: true },
     script: { attribute: false, state: true },
     lines: { attribute: false, state: true },
     currentLineId: { state: true },
     status: { state: true },
     error: { state: true },
     notice: { state: true },
-    characters: { state: true },
     characterFilter: { state: true },
     takesVersion: { state: true },
     currentActIndex: { state: true },
@@ -86,13 +92,16 @@ export class AudioScriptApp extends LitElement {
 
   constructor() {
     super();
+    this.catalog = [];
+    this.catalogError = '';
+    this.subscribed = [];
+    this.activeEntry = null;
     this.script = null;
     this.lines = [];
     this.currentLineId = null;
     this.status = 'loading';
     this.error = '';
     this.notice = '';
-    this.characters = [];
     this.characterFilter = '';
     this.takesVersion = 0;
     this.currentActIndex = 0;
@@ -100,24 +109,71 @@ export class AudioScriptApp extends LitElement {
   }
 
   firstUpdated() {
-    this.#loadScript();
+    this.subscribed = getSubscriptions();
+    window.addEventListener('popstate', () => this.#syncFromUrl());
+    this.#loadCatalog();
   }
 
-  async #loadScript() {
+  async #loadCatalog() {
     try {
-      const script = await loadFirstScript();
+      this.catalog = await listScripts();
+    } catch (err) {
+      this.catalogError = err.message;
+    }
+    this.#syncFromUrl();
+  }
+
+  #syncFromUrl() {
+    const url = new URL(location.href).searchParams.get('script');
+    const entry = this.catalog.find((item) => item.script === url) ?? null;
+    if (!entry) {
+      this.#showChooser();
+    } else if (entry.script !== this.activeEntry?.script) {
+      this.#openScript(entry, { pushHistory: false });
+    }
+  }
+
+  #showChooser() {
+    this.activeEntry = null;
+    this.script = null;
+    this.lines = [];
+    this.characterFilter = '';
+    this.currentLineId = null;
+    this.notice = '';
+  }
+
+  async #openScript(entry, { pushHistory = true } = {}) {
+    if (pushHistory) {
+      history.pushState({}, '', `?script=${encodeURIComponent(entry.script)}`);
+    }
+    this.activeEntry = entry;
+    this.status = 'loading';
+    this.error = '';
+    this.characterFilter = '';
+    try {
+      const script = await loadScript(entry);
+      if (this.activeEntry !== entry) return;
       this.script = script;
       this.lines = script.getAllLines();
-      this.characters = [...new Set(this.lines.filter((line) => line.type === 'speech').flatMap((line) => line.speakers))].sort();
       const first = this.lines[0];
       this.currentActIndex = first?.actIndex ?? 0;
       this.currentSceneIndex = first?.sceneIndex ?? 0;
       this.currentLineId = first?.id ?? null;
       this.status = 'ready';
     } catch (err) {
+      if (this.activeEntry !== entry) return;
       this.error = err.message;
       this.status = 'error';
     }
+  }
+
+  #onSubscriptionChange(entry, subscribed) {
+    if (subscribed) {
+      subscribe(entry.script);
+    } else {
+      unsubscribe(entry.script);
+    }
+    this.subscribed = getSubscriptions();
   }
 
   #onLineChange(line) {
@@ -136,7 +192,17 @@ export class AudioScriptApp extends LitElement {
     );
   }
 
+  #charactersInScene() {
+    const lines = this.script.getAllLines().filter(
+      (line) => line.actIndex === this.currentActIndex && line.sceneIndex === this.currentSceneIndex,
+    );
+    return [...new Set(lines.filter((line) => line.type === 'speech').flatMap((line) => line.speakers))].sort();
+  }
+
   #jumpToSceneStart() {
+    if (!this.#charactersInScene().includes(this.characterFilter)) {
+      this.characterFilter = '';
+    }
     this.currentLineId = this.#visibleLines()[0]?.id ?? null;
     this.notice = '';
   }
@@ -191,7 +257,7 @@ export class AudioScriptApp extends LitElement {
           Character
           <select @change=${(event) => this.#onCharacterChange(event.target.value)}>
             <option value="" ?selected=${this.characterFilter === ''}>All</option>
-            ${this.characters.map(
+            ${this.#charactersInScene().map(
               (name) => html`<option value=${name} ?selected=${name === this.characterFilter}>${name}</option>`,
             )}
           </select>
@@ -215,12 +281,30 @@ export class AudioScriptApp extends LitElement {
     `;
   }
 
+  #renderChooser() {
+    return html`
+      <header>
+        <h1>Scripts</h1>
+        ${isDirector() ? html`<a href="/assembly">Director assembly</a>` : ''}
+      </header>
+      <script-chooser
+        .scripts=${this.catalog}
+        .subscribed=${this.subscribed}
+        .error=${this.catalogError}
+        @open-script=${(event) => this.#openScript(event.detail.script)}
+        @subscription-change=${(event) => this.#onSubscriptionChange(event.detail.script, event.detail.subscribed)}
+      ></script-chooser>
+    `;
+  }
+
   render() {
+    if (!this.activeEntry) return this.#renderChooser();
     const current = this.script?.getLineById(this.currentLineId) ?? null;
     return html`
       <header>
-        <h1>${this.script?.title || 'Audio Script'}</h1>
-        <a href="/assembly">Director assembly</a>
+        <a href="/app">All scripts</a>
+        <h1>${this.script?.title || this.activeEntry.title}</h1>
+        ${isDirector() ? html`<a href="/assembly">Director assembly</a>` : ''}
       </header>
       ${this.#renderBody(current)}
     `;

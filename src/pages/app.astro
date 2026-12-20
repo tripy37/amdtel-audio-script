@@ -1,0 +1,68 @@
+---
+import '../styles/global.css';
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audio Script</title>
+    <script is:inline>
+      // Redirect before render if no local session flag (keep in sync with src/lib/session.js).
+      if (localStorage.getItem('loggedIn') !== 'true') {
+        location.replace('/');
+      }
+    </script>
+  </head>
+  <body>
+    <nav class="session-bar">
+      <a href="/">Home</a>
+      <span id="session-name"></span>
+      <button type="button" id="sign-out">Sign out</button>
+    </nav>
+    <audio-script-app></audio-script-app>
+    <script>
+      import '../components/audio-script-app.js';
+      import { getDisplayName, signOut } from '../lib/session.js';
+
+      const name = getDisplayName();
+      const sessionName = document.querySelector('#session-name');
+      if (name && sessionName) {
+        sessionName.textContent = `Signed in as ${name}`;
+      }
+
+      document.querySelector('#sign-out')?.addEventListener('click', () => {
+        signOut();
+        location.replace('/');
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  .session-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--size-3);
+    padding: var(--size-2) var(--size-4);
+    font-family: var(--font-sans);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--surface-3);
+  }
+
+  #session-name {
+    color: var(--text-2);
+    flex: 1;
+  }
+
+  button {
+    font: inherit;
+    padding: var(--size-1) var(--size-3);
+    color: var(--text-1);
+    background: var(--surface-1);
+    border: 1px solid var(--surface-3);
+    border-radius: var(--radius-2);
+    cursor: pointer;
+  }
+</style>

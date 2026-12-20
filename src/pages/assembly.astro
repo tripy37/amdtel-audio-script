@@ -7,10 +7,18 @@ import '../styles/global.css';
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Director Assembly</title>
+    <script is:inline>
+      // Directors only; keep in sync with src/lib/session.js.
+      if (localStorage.getItem('loggedIn') !== 'true') {
+        location.replace('/');
+      } else if (localStorage.getItem('role') !== 'director') {
+        location.replace('/app');
+      }
+    </script>
   </head>
   <body>
     <header>
-      <a href="/">Back to script</a>
+      <a href="/app">Back to script</a>
       <h1>Director assembly</h1>
       <p id="status" role="alert"></p>
     </header>

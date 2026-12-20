@@ -83,6 +83,13 @@ When migrating, treat `src-ref/` as read-only reference. Do not edit it unless e
 - Do not invent cryptographic schemes. If encryption or decentralized identity is added later, document the approach and trade-offs clearly.
 - Use synthetic or public-domain scripts for testing.
 
+## Auth (Placeholder)
+
+- Current sign-in is local-only: a `localStorage` flag (`src/lib/session.js`) gates `/app`.
+- A local role (`actor` or `director`) is chosen at sign-in for testing. `/assembly` requires `director`.
+- Future idea: directors may edit the master script that actors read.
+- Real wallet auth (Cardano + Midnight style, as in DDAP) is planned for later. Do not treat the placeholder as security.
+
 ## Testing & Quality
 
 - Add focused tests for the script model, line identification, and storage layer when practical.

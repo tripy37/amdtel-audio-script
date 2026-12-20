@@ -9,9 +9,161 @@ import '../styles/global.css';
     <title>Audio Script</title>
   </head>
   <body>
-    <audio-script-app></audio-script-app>
+    <main>
+      <header>
+        <h1>Audio Script</h1>
+        <p class="lede">
+          A local-first workspace for actors and directors. Learn your lines, record clean takes,
+          and assemble a rough table read, all stored on your own device.
+        </p>
+      </header>
+
+      <section aria-labelledby="how-heading">
+        <h2 id="how-heading">How it works</h2>
+        <ol class="steps">
+          <li>
+            <strong>Choose a script.</strong>
+            <span>Browse acts and scenes, and filter to your character.</span>
+          </li>
+          <li>
+            <strong>Learn your lines.</strong>
+            <span>Follow cues and play back the lines before yours.</span>
+          </li>
+          <li>
+            <strong>Record your takes.</strong>
+            <span>Record each line and keep the takes you prefer.</span>
+          </li>
+          <li>
+            <strong>Stitch a rough reading.</strong>
+            <span>Directors assemble preferred takes into one table-read export.</span>
+          </li>
+        </ol>
+      </section>
+
+      <form id="enter-form" class="enter">
+        <label>
+          Display name <span class="optional">(optional)</span>
+          <input type="text" name="displayName" autocomplete="name" maxlength="60" />
+        </label>
+        <fieldset class="role">
+          <legend>Role <span class="optional">(testing only)</span></legend>
+          <label><input type="radio" name="role" value="actor" checked /> Actor</label>
+          <label><input type="radio" name="role" value="director" /> Director</label>
+        </fieldset>
+        <button type="submit" class="primary">Enter the workspace</button>
+      </form>
+      <p class="note">This is a local placeholder sign-in. Nothing is sent to a server.</p>
+    </main>
+
     <script>
-      import '../components/audio-script-app.js';
+      import { signIn } from '../lib/session.js';
+
+      const form = document.querySelector<HTMLFormElement>('#enter-form');
+      form?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = new FormData(form);
+        signIn(String(data.get('displayName') ?? ''), String(data.get('role') ?? 'actor'));
+        location.href = '/app';
+      });
     </script>
   </body>
 </html>
+
+<style>
+  main {
+    max-width: 40rem;
+    margin-inline: auto;
+    padding: var(--size-5) var(--size-4);
+    font-family: var(--font-sans);
+    color: var(--text-1);
+  }
+
+  h1 {
+    font-size: var(--font-size-fluid-3);
+    margin-block: 0 var(--size-2);
+  }
+
+  h2 {
+    font-size: var(--font-size-fluid-1);
+    margin-block: var(--size-6) var(--size-3);
+  }
+
+  .lede {
+    font-size: var(--font-size-2);
+    color: var(--text-2);
+    line-height: var(--font-lineheight-3);
+  }
+
+  .steps {
+    display: grid;
+    gap: var(--size-3);
+    padding-inline-start: var(--size-5);
+    margin: 0;
+  }
+
+  .steps span {
+    display: block;
+    color: var(--text-2);
+  }
+
+  .enter {
+    display: grid;
+    gap: var(--size-3);
+    margin-block-start: var(--size-6);
+  }
+
+  label {
+    display: grid;
+    gap: var(--size-1);
+  }
+
+  .optional,
+  .note {
+    color: var(--text-2);
+    font-size: var(--font-size-0);
+  }
+
+  .role {
+    display: grid;
+    gap: var(--size-2);
+    padding: var(--size-3);
+    border: 1px solid var(--surface-3);
+    border-radius: var(--radius-2);
+  }
+
+  .role label {
+    display: flex;
+    align-items: center;
+    gap: var(--size-2);
+  }
+
+  input {
+    font: inherit;
+    padding: var(--size-2) var(--size-3);
+    color: var(--text-1);
+    background: var(--surface-2);
+    border: 1px solid var(--surface-3);
+    border-radius: var(--radius-2);
+  }
+
+  button.primary {
+    font: inherit;
+    font-weight: var(--font-weight-6);
+    padding: var(--size-3) var(--size-5);
+    color: var(--gray-0);
+    background: var(--indigo-7);
+    border: none;
+    border-radius: var(--radius-3);
+    cursor: pointer;
+  }
+
+  button.primary:hover {
+    background: var(--indigo-8);
+  }
+
+  button.primary:focus-visible,
+  input:focus-visible {
+    outline: var(--focus-ring, 2px solid var(--indigo-5));
+    outline-offset: 2px;
+  }
+</style>

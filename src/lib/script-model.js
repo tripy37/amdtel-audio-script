@@ -66,9 +66,10 @@ export class ScriptModel {
  * A dialogue entry's own `id` is used when present; otherwise the id is derived from its position.
  * @param {{ act: unknown[] }} raw
  * @param {string} [title]
+ * @param {string} [idPrefix] prepended to every line id so takes stay unique per script
  * @returns {ScriptModel}
  */
-export function createScriptModel(raw, title = '') {
+export function createScriptModel(raw, title = '', idPrefix = '') {
   if (!raw || !Array.isArray(raw.act)) {
     throw new TypeError('Invalid script: expected an "act" array');
   }
@@ -79,16 +80,16 @@ export function createScriptModel(raw, title = '') {
       name: scene.name ?? `Scene ${sceneIndex + 1}`,
       title: scene.title ?? '',
       description: scene.description ?? '',
-      lines: parseDialogue(scene.dialogue ?? [], actIndex, sceneIndex),
+      lines: parseDialogue(scene.dialogue ?? [], actIndex, sceneIndex, idPrefix),
     })),
   }));
 
   return new ScriptModel(title || raw.title || '', acts);
 }
 
-function parseDialogue(dialogue, actIndex, sceneIndex) {
+function parseDialogue(dialogue, actIndex, sceneIndex, idPrefix) {
   return dialogue.flatMap((entry, dialogueIndex) => {
-    const baseId = entry.id ?? `a${actIndex}-s${sceneIndex}-d${dialogueIndex}`;
+    const baseId = `${idPrefix}${entry.id ?? `a${actIndex}-s${sceneIndex}-d${dialogueIndex}`}`;
     const position = { actIndex, sceneIndex };
 
     if (entry.character === DIRECTION_CHARACTER) {
